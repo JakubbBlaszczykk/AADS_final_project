@@ -1,0 +1,87 @@
+# ===== Data =====
+data/
+datasets/
+**/data/
+**/datasets/
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.xlsx
+*.xls
+*.json.gz
+*.zip
+*.tar
+*.tar.gz
+*.gz
+*.7z
+*.rar
+*.h5
+*.hdf5
+*.npy
+*.npz
+
+# ===== Models / checkpoints =====
+models/
+checkpoints/
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.keras
+*.safetensors
+*.bin
+
+# ===== Results / logs =====
+outputs/
+results/
+logs/
+runs/
+mlruns/
+wandb/
+lightning_logs/
+tensorboard/
+*.log
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ===== Virtual environments =====
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.env
+.env.*
+
+# ===== Jupyter =====
+.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# ===== Tests / tools =====
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.cache/
+
+# ===== IDE / system =====
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
