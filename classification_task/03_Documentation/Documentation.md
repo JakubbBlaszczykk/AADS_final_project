@@ -1,5 +1,13 @@
 # Classification task: predicting SBA 7(a) loan default
 
+## Contents
+
+| Notebook | Content | Status |
+|---|---|---|
+| [00_EDA.ipynb](../02_Notebooks/00_EDA.ipynb) | Data inspection, scope, leakage review, default drivers | done (section 1) |
+| [01_Baseline_model.ipynb](../02_Notebooks/01_Baseline_model.ipynb) | Logistic regression on raw numeric features, scaling only | done (section 2) |
+| Cleaning, feature engineering, models, final evaluation | Steps 2 and 4–9 of the [plan](Plan.md) | to do |
+
 ## 1. Exploratory Data Analysis
 
 Notebook: [02_Notebooks/00_EDA.ipynb](../02_Notebooks/00_EDA.ipynb)
@@ -190,7 +198,7 @@ The overlapping labels from newer form versions are nearly absent in scope (`Exi
 
 ### 1.9 Implications for the next steps
 
-1. **Cleaning** ([01_Data_Cleaning.ipynb](../02_Notebooks/01_Data_Cleaning.ipynb)):
+1. **Cleaning** (next notebook, not created yet):
    - apply the scope funnel in 1.2;
    - strip spaces from `LoanStatus`;
    - regroup `BusinessAge` into five groups and keep missing as `unknown`;
@@ -211,3 +219,57 @@ The overlapping labels from newer form versions are nearly absent in scope (`Exi
    - disbursement lag (tested).
 4. **Decision needed: `TermInMonths`.** Run ablations with and without it (see 1.5).
 5. **Evaluation:** use PR-AUC (base rate 0.073) and a grouped, stratified split by borrower, as planned.
+
+## 2. Baseline: logistic regression
+
+Notebook: [02_Notebooks/01_Baseline_model.ipynb](../02_Notebooks/01_Baseline_model.ipynb)
+
+### 2.1 Setup
+
+A deliberately simple reference model that every later model has to beat.
+
+- **Data:** the raw file with only the scope filter that defines the target (FY2010–FY2016, `P I F` or `CHGOFF`): 309,234 loans, 7.29 % default. No deduplication, no other cleaning, no feature engineering, so the row count is 415 higher than the cleaned count in 1.2.
+- **Features:** the five numeric approval-time columns as they are: `GrossApproval`, `SBAGuaranteedApproval`, `InitialInterestRate`, `TermInMonths`, `JobsSupported`. None has missing values. No categorical features.
+- **Preprocessing:** `StandardScaler` only.
+- **Model:** `LogisticRegression(class_weight="balanced")`, default regularisation (C = 1).
+- **Split:** stratified 80/20 hold-out grouped by borrower (`BorrName` + `BorrZip`; first fold of a 5-fold `StratifiedGroupKFold`, seed 42). Train 247,366 loans (7.32 % default), test 61,868 (7.18 %). 5-fold stratified group CV on the training part.
+- **Variants:** with and without `TermInMonths` (see 1.5), and a majority-class dummy as the no-skill reference.
+
+### 2.2 Results
+
+| Model | CV PR-AUC | CV ROC-AUC | Hold-out PR-AUC | Hold-out ROC-AUC | Gini | Brier | Log loss |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Dummy (prior) | 0.073 ± 0.001 | 0.500 | 0.072 | 0.500 | 0.000 | 0.067 | 0.258 |
+| LogReg, all 5 numeric | 0.269 ± 0.006 | 0.798 ± 0.004 | **0.271** | 0.802 | 0.605 | 0.196 | 0.577 |
+| LogReg, without `TermInMonths` | 0.096 ± 0.001 | 0.598 ± 0.005 | **0.096** | 0.604 | 0.208 | 0.244 | 0.681 |
+
+At the untuned 0.5 threshold, on the hold-out set:
+
+| Model | Default precision | Default recall | Default F1 | Accuracy |
+|---|---:|---:|---:|---:|
+| LogReg, all 5 numeric | 0.160 | 0.765 | 0.264 | 0.694 |
+| LogReg, without `TermInMonths` | 0.094 | 0.456 | 0.156 | 0.647 |
+
+Standardised coefficients (change in log-odds per standard deviation):
+
+| Feature | With term | Without term |
+|---|---:|---:|
+| `SBAGuaranteedApproval` | +2.95 | +1.06 |
+| `GrossApproval` | −2.31 | −1.11 |
+| `TermInMonths` | −1.47 | |
+| `InitialInterestRate` | +0.21 | +0.28 |
+| `JobsSupported` | −0.07 | +0.03 |
+
+### 2.3 Findings
+
+- **The term carries most of the signal.** Removing `TermInMonths` cuts PR-AUC from 0.271 to 0.096 and ROC-AUC from 0.80 to 0.60. This agrees with the leakage concern in 1.5: the "with term" score should not be read as approval-time performance.
+- **Without the term, raw numeric features are weak:** PR-AUC 0.096 against 0.072 for no skill. The honest baseline to beat is therefore about **0.10 PR-AUC**, and the categorical drivers from 1.6 (subprogram, sector, state, business age, collateral, rate type, lender) are needed.
+- **CV and hold-out agree** within one standard deviation, and the fold-to-fold spread is small, so the grouped split behaves as intended.
+- **The amount coefficients are collinear.** `GrossApproval` and `SBAGuaranteedApproval` get large coefficients of opposite sign; together they act as the guarantee share (higher share, higher risk, as in 1.6). Use the engineered share instead of both raw amounts.
+- **Probabilities are not calibrated.** Balanced class weights push predictions upwards, so Brier score and log loss are worse than the dummy. Calibrate, or drop the weights, before reporting probability metrics or choosing a cost-based threshold.
+
+### 2.4 Next steps
+
+1. Cleaning notebook following 1.9 (scope funnel, deduplication, `TermInMonths == 0`, `BusinessAge` regrouping).
+2. Add the categorical features and engineered features from 1.9 to the logistic regression, keeping both term variants.
+3. Tree-based models (Random Forest, CatBoost, LightGBM) as in the plan.

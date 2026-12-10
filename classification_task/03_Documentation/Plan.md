@@ -39,6 +39,7 @@ Document the row count at each step.
 ## 5. Baselines
 - Always predict the majority class.
 - A rule based on the historical default rate per subprogram × term bin.
+- Logistic regression on the raw numeric features with scaling only (done: `01_Baseline_model.ipynb`, PR-AUC 0.271 with term, 0.096 without).
 
 ## 6. Models
 In order:
