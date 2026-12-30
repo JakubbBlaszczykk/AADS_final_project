@@ -140,6 +140,26 @@ def build_features(df, rare_min=10):
     return X, cat_cols
 
 
+# Features of the first model with almost no effect: without them cross-validated RMSLE is 0.001-0.002
+# higher, far below the spread between folds (02_Model_Comparison, section 1.1, training part only).
+WEAK_COLS = ["parking_share", "has_parking_use", "second_use_share", "n_use_types",
+             "CouncilDistrictCode", "Neighborhood", "NumberofBuildings"]
+
+
+def build_model_features(df, rare_min=10):
+    """Final feature set: `build_features` without the weak columns and with impossible zeros cleaned.
+
+    A building cannot have 0 floors, so those rows get a missing floor count (and a missing
+    floor plate, which is derived from it). Returns X and the list of categorical column names.
+    """
+    X, cat_cols = build_features(df, rare_min=rare_min)
+    no_floors = X["NumberofFloors"] <= 0
+    X["NumberofFloors"] = X["NumberofFloors"].astype(float).mask(no_floors)
+    X["gfa_per_floor_log"] = X["gfa_per_floor_log"].mask(no_floors)
+    X = X.drop(columns=WEAK_COLS)
+    return X, [c for c in cat_cols if c not in WEAK_COLS]
+
+
 def target(df):
     """Target in its original unit (tCO2e / year). The log transform happens inside the model."""
     return df[TARGET].astype(float)
